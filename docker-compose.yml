@@ -1,0 +1,14 @@
+services:
+  bundle-service:
+    build: .
+    image: offline-collector-bundle:1.0.0
+    container_name: offline-collector-bundle
+    ports:
+      - "8000:8000"
+    environment:
+      # 容器内 wheel 仓路径；修改挂载点时同步修改这里
+      WHEELHOUSE_DIR: /data/wheelhouse
+    volumes:
+      # 只读挂载本地 wheel 仓，服务只读取、不改动
+      - ./tests/fixtures/wheelhouse:/data/wheelhouse:ro
+    restart: unless-stopped

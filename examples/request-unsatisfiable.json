@@ -1,0 +1,15 @@
+{
+  "collector": "collector",
+  "collector_version": "1.0.0",
+  "max_bytes": 200000,
+  "machines": [
+    {
+      "machine_id": "machine-a",
+      "preinstalled": { "lib-b": "1.9.0" }
+    },
+    {
+      "machine_id": "machine-b",
+      "preinstalled": {}
+    }
+  ]
+}

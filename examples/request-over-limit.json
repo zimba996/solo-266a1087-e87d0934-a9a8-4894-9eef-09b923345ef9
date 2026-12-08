@@ -1,0 +1,9 @@
+{
+  "collector": "collector",
+  "collector_version": "1.0.0",
+  "max_bytes": 100,
+  "machines": [
+    { "machine_id": "machine-a", "preinstalled": {} },
+    { "machine_id": "machine-b", "preinstalled": {} }
+  ]
+}
