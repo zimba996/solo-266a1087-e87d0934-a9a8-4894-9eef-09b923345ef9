@@ -17,6 +17,10 @@ from typing import Tuple
 from .models import BundlePlan
 from .wheelhouse import Wheelhouse
 
+
+class BundleConsistencyError(Exception):
+    """ZIP 实际内容与方案不一致（快照被动过或索引缺条目）。"""
+
 _INSTALL_SH = """\
 #!/usr/bin/env bash
 # 离线安装脚本：在每台工控机上执行
@@ -53,12 +57,23 @@ echo "机器 ${MACHINE_ID} 离线安装完成。"
 
 
 def build_bundle_zip(house: Wheelhouse, plan: BundlePlan) -> Tuple[bytes, str]:
-    """返回 (zip 字节, zip 文件名)。"""
+    """返回 (zip 字节, zip 文件名)。
+
+    只使用 ``house`` 这份快照里的字节：不再回读磁盘，因此求解结果、
+    ``total_bytes``、逐机清单与 ZIP 内文件必然来自同一个仓状态。
+    写完后再核对 ZIP 内 wheel 的实际长度之和等于 ``plan.total_bytes``。
+    """
     buf = io.BytesIO()
+    wheel_bytes_total = 0
     with zipfile.ZipFile(buf, mode="w", compression=zipfile.ZIP_STORED) as zf:
         for filename in plan.wheels:
             wheel = house.by_filename(filename)
-            zf.write(wheel.path, arcname=f"wheels/{filename}")
+            if wheel is None:
+                raise BundleConsistencyError(
+                    f"方案中的 wheel 不在本次快照内: {filename}"
+                )
+            zf.writestr(f"wheels/{filename}", wheel.data)
+            wheel_bytes_total += wheel.size
 
         plan_dict = plan.model_dump()
         zf.writestr("plan.json", json.dumps(plan_dict, ensure_ascii=False, indent=2))
@@ -73,6 +88,11 @@ def build_bundle_zip(house: Wheelhouse, plan: BundlePlan) -> Tuple[bytes, str]:
         info = zipfile.ZipInfo("install_offline.sh")
         info.external_attr = 0o755 << 16  # 可执行位
         zf.writestr(info, script)
+
+    if wheel_bytes_total != plan.total_bytes:
+        raise BundleConsistencyError(
+            f"ZIP 内 wheel 实际长度合计 {wheel_bytes_total} 与方案 {plan.total_bytes} 不一致"
+        )
 
     zip_name = (
         f"{plan.collector}-{plan.collector_version}-offline-bundle.zip"
